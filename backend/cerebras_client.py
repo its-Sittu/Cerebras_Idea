@@ -28,9 +28,10 @@ VISION_MODEL_PREFERENCE = (
 )
 
 GEMINI_MODEL_PREFERENCE = (
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
 )
 
 
@@ -229,6 +230,7 @@ class CerebrasClient:
             and "name" in m
             and "generateContent" in (m.get("supportedGenerationMethods") or [])
             and "gemini" in m["name"].lower()
+            and not any(skip in m["name"].lower() for skip in ("tts", "image", "transcribe", "robotics", "computer-use", "banana"))
         ]
         chosen = default_model if default_model in models else ""
         if not chosen:
@@ -381,7 +383,11 @@ class CerebrasClient:
             raise CerebrasError("Gemini returned empty candidates.")
 
         parts = (candidates[0].get("content") or {}).get("parts") or []
-        content = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
+        content = "".join(
+            str(p.get("text", ""))
+            for p in parts
+            if isinstance(p, dict) and not p.get("thought")
+        )
 
         usage = data.get("usageMetadata") or {}
         completion_tokens = int(usage.get("candidatesTokenCount") or max(len(content.split()) * 1.3, 1))

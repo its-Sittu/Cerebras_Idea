@@ -234,4 +234,4 @@ def test_health_auto_detects_gemini_env(monkeypatch):
     assert st == 200
     body = json.loads(raw)
     assert body["active_provider"] == "gemini"
-    assert body["default_text_model"] == "gemini-2.5-flash"
+    assert body["default_text_model"] == "gemini-3.5-flash-lite"

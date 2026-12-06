@@ -40,6 +40,6 @@ def get_settings() -> Settings:
         ).rstrip("/"),
         default_text_model=os.getenv("CEREBRAS_TEXT_MODEL", "gpt-oss-120b").strip(),
         default_vision_model=os.getenv("CEREBRAS_VISION_MODEL", "qwen-3.8-27b").strip(),
-        default_gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        default_gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         port=int(os.getenv("PORT", "8000")),
     )
