@@ -8,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-FRONTEND_DIR = BASE_DIR / "frontend"
+FRONTEND_DIR = BASE_DIR / "public"
 
 # Load .env if present without overriding explicit environment variables
 load_dotenv(BASE_DIR / ".env")

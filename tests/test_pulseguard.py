@@ -169,3 +169,26 @@ def test_xray_and_decoy_endpoints(monkeypatch):
         assert "fraudster@okicici" in decoy_data["iocs"]["upi_ids"]
 
     asyncio.run(run())
+
+
+def test_vercel_api_handler(monkeypatch):
+    import json
+    from api.index import handle_api_request
+
+    monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
+    st, raw = handle_api_request("GET", "/api/health", b"", {})
+    assert st == 200
+    assert json.loads(raw)["status"] == "ok"
+
+    st2, raw2 = handle_api_request("GET", "/api/scenarios", b"", {})
+    assert st2 == 200
+    assert len(json.loads(raw2)["call_scenarios"]) >= 4
+
+    st3, raw3 = handle_api_request(
+        "POST",
+        "/api/call/analyze",
+        json.dumps({"transcript": [{"speaker": "Caller", "text": "Digital Arrest on Skype!"}]}).encode("utf-8"),
+        {},
+    )
+    assert st3 == 200
+    assert json.loads(raw3)["verdict"] == "HIGH_RISK_SCAM"
