@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-import uvicorn
 from pydantic import BaseModel, Field, ValidationError
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -71,16 +70,25 @@ async def _parse_json(request: Request, model_cls: type[BaseModel]) -> Any:
     return model_cls.model_validate(raw)
 
 
-async def index_page(request: Request) -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "index.html")
+async def index_page(request: Request) -> Response:
+    index_file = FRONTEND_DIR / "index.html"
+    if not index_file.is_file():
+        return JSONResponse({"error": "Frontend index.html not found in bundle", "dir": str(FRONTEND_DIR)}, status_code=404)
+    return HTMLResponse(index_file.read_text(encoding="utf-8"))
 
 
-async def styles_asset(request: Request) -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "styles.css", media_type="text/css")
+async def styles_asset(request: Request) -> Response:
+    css_file = FRONTEND_DIR / "styles.css"
+    if not css_file.is_file():
+        return Response("/* not found */", status_code=404, media_type="text/css")
+    return Response(css_file.read_text(encoding="utf-8"), media_type="text/css")
 
 
-async def app_js_asset(request: Request) -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "app.js", media_type="application/javascript")
+async def app_js_asset(request: Request) -> Response:
+    js_file = FRONTEND_DIR / "app.js"
+    if not js_file.is_file():
+        return Response("// not found", status_code=404, media_type="application/javascript")
+    return Response(js_file.read_text(encoding="utf-8"), media_type="application/javascript")
 
 
 async def health(request: Request) -> JSONResponse:
@@ -194,8 +202,10 @@ routes = [
     Route("/api/call/frame", call_frame, methods=["POST"]),
     Route("/api/xray/analyze", xray_analyze, methods=["POST"]),
     Route("/api/decoy/reply", decoy_reply, methods=["POST"]),
-    Mount("/static", app=StaticFiles(directory=str(FRONTEND_DIR)), name="static"),
 ]
+
+if FRONTEND_DIR.is_dir():
+    routes.append(Mount("/static", app=StaticFiles(directory=str(FRONTEND_DIR)), name="static"))
 
 middleware = [
     Middleware(
@@ -210,6 +220,8 @@ app = Starlette(debug=False, routes=routes, middleware=middleware)
 
 
 def main() -> None:
+    import uvicorn
+
     settings = get_settings()
     uvicorn.run("backend.app:app", host="127.0.0.1", port=settings.port, reload=False)
 
