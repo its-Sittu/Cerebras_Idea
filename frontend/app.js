@@ -38,10 +38,13 @@ const state = {
   capturedIocs: { upi_ids: [], phone_numbers: [], urls: [], emails: [], ifsc_codes: [] },
 };
 
+const isLocalAltPort =
+  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
+  window.location.port !== "" &&
+  window.location.port !== "8000";
+
 const API_BASE =
-  window.location.protocol.startsWith("http") && window.location.port === "8000"
-    ? ""
-    : "http://127.0.0.1:8000";
+  window.location.protocol === "file:" || isLocalAltPort ? "http://127.0.0.1:8000" : "";
 
 function apiUrl(path) {
   return `${API_BASE}${path}`;
