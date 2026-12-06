@@ -8,7 +8,7 @@ import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -126,7 +126,10 @@ def handle_api_request(
     headers: dict[str, str],
 ) -> tuple[int, bytes]:
     """Synchronously dispatch an API request for Vercel BaseHTTPRequestHandler."""
-    path = urlparse(raw_path).path
+    parsed_url = urlparse(raw_path)
+    query_params = parse_qs(parsed_url.query)
+    route_override = query_params.get("route", [None])[0]
+    path = route_override if route_override else parsed_url.path
     api_key = next(
         (v for k, v in headers.items() if k.lower() == "x-cerebras-api-key"),
         None,

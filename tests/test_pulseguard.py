@@ -180,7 +180,7 @@ def test_vercel_api_handler(monkeypatch):
     assert st == 200
     assert json.loads(raw)["status"] == "ok"
 
-    st2, raw2 = handle_api_request("GET", "/api/scenarios", b"", {})
+    st2, raw2 = handle_api_request("GET", "/api?route=/api/scenarios", b"", {})
     assert st2 == 200
     assert len(json.loads(raw2)["call_scenarios"]) >= 4
 
