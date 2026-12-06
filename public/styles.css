@@ -699,4 +699,52 @@ input:focus, textarea:focus, select:focus {
   gap: 10px;
 }
 
+/* Live Mic Bar */
+.mic-status-bar {
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mic-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mic-mode-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fca5a5;
+  white-space: nowrap;
+}
+
+.mic-level-track {
+  flex: 1;
+  max-width: 180px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.mic-level-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+  transition: width 0.08s linear;
+}
+
+.mic-interim-text {
+  font-size: 0.82rem;
+  color: var(--text);
+  font-style: italic;
+  min-height: 1.2em;
+}
+
 .hidden { display: none !important; }

@@ -40,6 +40,11 @@ class FrameAnalyzeRequest(BaseModel):
     language: str = "english"
 
 
+class AudioTranscribeRequest(BaseModel):
+    audio_data_url: str = Field(..., min_length=20)
+    model: str | None = None
+
+
 class XRayAnalyzeRequest(BaseModel):
     text: str = ""
     image_data_url: str | None = None
@@ -167,6 +172,21 @@ async def call_frame(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=502)
 
 
+async def call_audio(request: Request) -> JSONResponse:
+    try:
+        payload: AudioTranscribeRequest = await _parse_json(request, AudioTranscribeRequest)
+        result = await analyzer.transcribe_audio(
+            payload.audio_data_url,
+            api_key=_header_key(request),
+            model=payload.model,
+        )
+        return JSONResponse(result)
+    except ValidationError as exc:
+        return JSONResponse({"error": "Invalid audio payload", "details": exc.errors()}, status_code=422)
+    except CerebrasError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+
+
 async def xray_analyze(request: Request) -> JSONResponse:
     try:
         payload: XRayAnalyzeRequest = await _parse_json(request, XRayAnalyzeRequest)
@@ -214,6 +234,7 @@ routes = [
     Route("/api/models/sync", sync_models, methods=["POST"]),
     Route("/api/call/analyze", call_analyze, methods=["POST"]),
     Route("/api/call/frame", call_frame, methods=["POST"]),
+    Route("/api/call/audio", call_audio, methods=["POST"]),
     Route("/api/xray/analyze", xray_analyze, methods=["POST"]),
     Route("/api/decoy/reply", decoy_reply, methods=["POST"]),
 ]

@@ -101,6 +101,17 @@ async def _dispatch_async(
         )
         return 200, res
 
+    if method == "POST" and clean_path == "/api/call/audio":
+        audio_data_url = str(body.get("audio_data_url") or "")
+        if len(audio_data_url) < 20:
+            return 422, {"error": "Invalid audio_data_url"}
+        res = await _analyzer.transcribe_audio(
+            audio_data_url,
+            api_key=api_key,
+            model=body.get("model"),
+        )
+        return 200, res
+
     if method == "POST" and clean_path == "/api/xray/analyze":
         text = str(body.get("text") or "")
         image_data_url = body.get("image_data_url")

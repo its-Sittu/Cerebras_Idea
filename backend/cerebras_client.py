@@ -146,7 +146,7 @@ def _openai_messages_to_gemini(messages: list[dict[str, Any]]) -> tuple[str | No
                     parts.append({"text": str(item.get("text", ""))})
                 elif item.get("type") == "image_url":
                     url = str((item.get("image_url") or {}).get("url", ""))
-                    match = re.match(r"^data:([^;]+);base64,(.+)$", url, flags=re.DOTALL)
+                    match = re.match(r"^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$", url, flags=re.DOTALL)
                     if match:
                         parts.append({
                             "inlineData": {

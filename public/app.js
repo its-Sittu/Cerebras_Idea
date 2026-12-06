@@ -27,6 +27,14 @@ const state = {
   autoTimer: null,
   recognition: null,
   isRecording: false,
+  micStream: null,
+  micAudioCtx: null,
+  micRafId: null,
+  micRecorder: null,
+  micFallbackTimer: null,
+  micPeakLevel: 0,
+  micLastSttAt: 0,
+  micUsingAudioFallback: false,
   camStream: null,
 
   // Tab 2 state
@@ -496,47 +504,242 @@ function renderAxes(axes) {
   }).join("");
 }
 
-/* Live Microphone (Web Speech API) */
-function toggleMic() {
+/* Live Microphone (Hybrid Web Speech STT + Audio Meter + Gemini Audio Fallback) */
+function stopMic() {
+  state.isRecording = false;
+  state.micUsingAudioFallback = false;
+
+  if (state.recognition) {
+    try { state.recognition.onend = null; state.recognition.stop(); } catch {}
+    state.recognition = null;
+  }
+  if (state.micFallbackTimer) {
+    clearTimeout(state.micFallbackTimer);
+    state.micFallbackTimer = null;
+  }
+  if (state.micRecorder) {
+    try { if (state.micRecorder.state !== "inactive") state.micRecorder.stop(); } catch {}
+    state.micRecorder = null;
+  }
+  if (state.micRafId) {
+    cancelAnimationFrame(state.micRafId);
+    state.micRafId = null;
+  }
+  if (state.micAudioCtx) {
+    try { state.micAudioCtx.close(); } catch {}
+    state.micAudioCtx = null;
+  }
+  if (state.micStream) {
+    state.micStream.getTracks().forEach((t) => t.stop());
+    state.micStream = null;
+  }
+
+  $("micToggleBtn").textContent = "🎙️ Start Mic";
+  $("micToggleBtn").classList.remove("recording");
+  $("micStatusBar").classList.add("hidden");
+  $("micLevelFill").style.width = "0%";
+}
+
+function startMicLevelMeter(stream) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  const ctx = new AudioCtx();
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  source.connect(analyser);
+
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  state.micAudioCtx = ctx;
+
+  const tick = () => {
+    if (!state.isRecording) return;
+    analyser.getByteTimeDomainData(data);
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) {
+      const amp = Math.abs(data[i] - 128);
+      if (amp > peak) peak = amp;
+    }
+    const pct = Math.min(100, Math.round((peak / 55) * 100));
+    state.micPeakLevel = Math.max(state.micPeakLevel, pct);
+    $("micLevelFill").style.width = `${pct}%`;
+    state.micRafId = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function startAudioChunkFallback() {
+  if (!state.isRecording || !state.micStream || state.micUsingAudioFallback) return;
+  if (typeof MediaRecorder === "undefined") {
+    $("micModeLabel").textContent = "⚠️ Mic fallback unavailable in this browser";
+    return;
+  }
+
+  state.micUsingAudioFallback = true;
+  if (state.recognition) {
+    try { state.recognition.onend = null; state.recognition.stop(); } catch {}
+    state.recognition = null;
+  }
+
+  $("micModeLabel").textContent = "🎙️ Listening (Live Audio → AI)";
+  $("micInterimText").textContent = "Speak clearly — audio is processed every ~3.5 seconds...";
+
+  const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+    ? "audio/webm;codecs=opus"
+    : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+
+  const recordNextSlice = () => {
+    if (!state.isRecording || !state.micStream) return;
+    const chunks = [];
+    state.micPeakLevel = 0;
+
+    const recorder = mimeType
+      ? new MediaRecorder(state.micStream, { mimeType })
+      : new MediaRecorder(state.micStream);
+    state.micRecorder = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    recorder.onstop = async () => {
+      const hadVoice = state.micPeakLevel >= 6;
+      if (state.isRecording) {
+        recordNextSlice();
+      }
+      if (!hadVoice || !chunks.length) return;
+
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        $("micInterimText").textContent = "Transcribing your speech...";
+        try {
+          const resp = await fetch(apiUrl("/api/call/audio"), {
+            method: "POST",
+            headers: apiHeaders(),
+            body: JSON.stringify({ audio_data_url: reader.result }),
+          });
+          const resData = await resp.json();
+          if (resData.unsupported) {
+            $("micModeLabel").textContent = "⚠️ Browser speech blocked; connect Gemini key or type below";
+            $("micInterimText").textContent = "Audio transcription fallback requires active Gemini API.";
+            return;
+          }
+          const spoken = (resData.transcript || "").trim();
+          if (spoken) {
+            $("micInterimText").textContent = `"${spoken}"`;
+            await appendAndAnalyzeCallTurn($("speakerSelect").value, spoken);
+          } else {
+            $("micInterimText").textContent = "Listening for speech...";
+          }
+        } catch (err) {
+          $("micInterimText").textContent = `Audio error: ${err.message}`;
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    recorder.start();
+    setTimeout(() => {
+      if (recorder.state === "recording") recorder.stop();
+    }, 3500);
+  };
+
+  recordNextSlice();
+}
+
+async function toggleMic() {
+  if (state.isRecording) {
+    stopMic();
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert("Microphone capture requires HTTPS or localhost in Chrome/Edge.");
+    return;
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    alert(`Microphone access denied or unavailable: ${err.message}`);
+    return;
+  }
+
+  state.micStream = stream;
+  state.isRecording = true;
+  state.micUsingAudioFallback = false;
+  state.micPeakLevel = 0;
+  state.micLastSttAt = Date.now();
+
+  $("micToggleBtn").textContent = "⏹ Stop Mic";
+  $("micToggleBtn").classList.add("recording");
+  $("micStatusBar").classList.remove("hidden");
+  $("micInterimText").textContent = "Speak now — live words appear here...";
+
+  startMicLevelMeter(stream);
+
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
-    alert("Live browser speech recognition requires Chrome or Edge. You can still type or use Stage Scenarios!");
-    return;
-  }
-  if (state.isRecording && state.recognition) {
-    state.isRecording = false;
-    state.recognition.stop();
-    $("micToggleBtn").textContent = "🎙️ Start Mic";
-    $("micToggleBtn").classList.remove("recording");
+    startAudioChunkFallback();
     return;
   }
 
+  $("micModeLabel").textContent = "🎙️ Listening (Live Browser STT)";
   const rec = new SpeechRec();
   rec.continuous = true;
-  rec.interimResults = false;
-  rec.lang = "en-IN";
+  rec.interimResults = true;
+  rec.lang = state.language === "hinglish" ? "hi-IN" : "en-IN";
 
   rec.onresult = async (event) => {
-    const last = event.results[event.results.length - 1];
-    if (last && last.isFinal) {
-      const text = last[0].transcript.trim();
-      if (text) {
+    state.micLastSttAt = Date.now();
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      const text = (result[0]?.transcript || "").trim();
+      if (!text) continue;
+      if (result.isFinal) {
+        $("micInterimText").textContent = "Listening...";
         await appendAndAnalyzeCallTurn($("speakerSelect").value, text);
+      } else {
+        interim += (interim ? " " : "") + text;
       }
     }
+    if (interim) {
+      $("micInterimText").textContent = interim;
+    }
   };
+
   rec.onerror = (e) => {
     console.warn("SpeechRecognition error:", e.error);
+    if (["network", "service-not-allowed", "not-allowed", "language-not-supported"].includes(e.error)) {
+      startAudioChunkFallback();
+    } else if (e.error === "no-speech") {
+      $("micInterimText").textContent = "Listening... (speak closer to mic)";
+    }
   };
+
   rec.onend = () => {
-    if (state.isRecording) rec.start();
+    if (state.isRecording && !state.micUsingAudioFallback) {
+      try { rec.start(); } catch {}
+    }
   };
 
   state.recognition = rec;
-  state.isRecording = true;
-  rec.start();
-  $("micToggleBtn").textContent = "⏹ Stop Mic";
-  $("micToggleBtn").classList.add("recording");
+  try {
+    rec.start();
+  } catch {
+    startAudioChunkFallback();
+    return;
+  }
+
+  // Auto-switch to Gemini audio fallback if browser STT silently produces nothing despite audible speech
+  state.micFallbackTimer = setTimeout(() => {
+    if (state.isRecording && !state.micUsingAudioFallback && Date.now() - state.micLastSttAt >= 5000 && state.micPeakLevel >= 12) {
+      startAudioChunkFallback();
+    }
+  }, 5500);
 }
 
 /* Camera Frame Check (Cerebras Vision) */

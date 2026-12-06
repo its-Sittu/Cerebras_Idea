@@ -385,6 +385,55 @@ class PulseGuardAnalyzer:
         }
         return parsed
 
+    async def transcribe_audio(
+        self,
+        audio_data_url: str,
+        *,
+        api_key: str | None = None,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        """Transcribe a short microphone audio clip when Gemini multimodal is active."""
+        resolved_key, provider = self.client.resolve_key_and_provider(api_key)
+        if not resolved_key or provider != "gemini":
+            return {
+                "transcript": "",
+                "unsupported": True,
+                "telemetry": {"mode": "simulated_demo", "model": "browser-stt-only", "latency_ms": 0.0, "tokens_per_sec": 0.0},
+            }
+
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an accurate speech-to-text transcriber for English and Hindi/Hinglish phone calls. "
+                    "Respond ONLY with JSON: {\"transcript\": \"...\"}. "
+                    "Transcribe only clear spoken words verbatim. If there is only silence or background noise, return {\"transcript\": \"\"}."
+                ),
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Transcribe the spoken words in this audio clip accurately."},
+                    {"type": "image_url", "image_url": {"url": audio_data_url}},
+                ],
+            },
+        ]
+        res = await self.client.chat_completion(
+            messages, api_key=resolved_key, model=model, temperature=0.0, max_tokens=220, json_mode=True
+        )
+        parsed = extract_json_object(res.content)
+        return {
+            "transcript": str(parsed.get("transcript", "")).strip(),
+            "unsupported": False,
+            "telemetry": {
+                "mode": res.mode,
+                "model": res.model,
+                "latency_ms": res.latency_ms,
+                "tokens_per_sec": res.tokens_per_sec,
+                "completion_tokens": res.completion_tokens,
+            },
+        }
+
     async def analyze_xray(
         self,
         text: str,

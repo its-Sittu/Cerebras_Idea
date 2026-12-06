@@ -212,7 +212,7 @@ def test_gemini_provider_detection_and_payload_conversion():
             "role": "user",
             "content": [
                 {"type": "text", "text": "Inspect"},
-                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+                {"type": "image_url", "image_url": {"url": "data:audio/webm;codecs=opus;base64,AAAA"}},
             ],
         },
         {"role": "assistant", "content": "Checked."},
@@ -220,8 +220,26 @@ def test_gemini_provider_detection_and_payload_conversion():
     assert sys_txt == "Be concise."
     assert len(contents) == 2
     assert contents[0]["role"] == "user"
-    assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "image/png"
+    assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "audio/webm"
     assert contents[1]["role"] == "model"
+
+
+def test_call_audio_endpoint_without_gemini(monkeypatch):
+    import json
+    from api.index import handle_api_request
+
+    monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    st, raw = handle_api_request(
+        "POST",
+        "/api/call/audio",
+        json.dumps({"audio_data_url": "data:audio/webm;codecs=opus;base64,AAAA1234567890AAAA"}).encode("utf-8"),
+        {},
+    )
+    assert st == 200
+    body = json.loads(raw)
+    assert body["unsupported"] is True
+    assert body["transcript"] == ""
 
 
 def test_health_auto_detects_gemini_env(monkeypatch):
