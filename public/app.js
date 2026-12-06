@@ -122,8 +122,14 @@ async function init() {
     if (!sessionStorage.getItem("pg_vision_model") && healthRes.default_vision_model) {
       state.visionModel = healthRes.default_vision_model;
     }
-    if (state.apiKey || state.hasEnvKey) {
+    if (state.apiKey) {
       $("modeBadge").textContent = "LIVE READY";
+      $("modeBadge").className = "metric-value mode-live";
+    } else if (healthRes.active_provider === "gemini") {
+      $("modeBadge").textContent = "LIVE GEMINI";
+      $("modeBadge").className = "metric-value mode-live";
+    } else if (healthRes.active_provider === "cerebras") {
+      $("modeBadge").textContent = "LIVE CEREBRAS";
       $("modeBadge").className = "metric-value mode-live";
     }
 

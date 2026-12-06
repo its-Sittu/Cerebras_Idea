@@ -222,3 +222,16 @@ def test_gemini_provider_detection_and_payload_conversion():
     assert contents[0]["role"] == "user"
     assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "image/png"
     assert contents[1]["role"] == "model"
+
+
+def test_health_auto_detects_gemini_env(monkeypatch):
+    import json
+    from api.index import handle_api_request
+
+    monkeypatch.delenv("CEREBRAS_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "AIzaFakeTestKey")
+    st, raw = handle_api_request("GET", "/api/health", b"", {})
+    assert st == 200
+    body = json.loads(raw)
+    assert body["active_provider"] == "gemini"
+    assert body["default_text_model"] == "gemini-2.5-flash"

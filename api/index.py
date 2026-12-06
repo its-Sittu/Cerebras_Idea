@@ -37,12 +37,26 @@ async def _dispatch_async(
 
     if method == "GET" and clean_path in {"/api/health", "/api"}:
         settings = get_settings()
+        active_provider = (
+            "cerebras"
+            if settings.api_key
+            else ("gemini" if settings.gemini_api_key else "demo")
+        )
         return 200, {
             "status": "ok",
             "runtime": "vercel-python",
+            "active_provider": active_provider,
             "has_env_api_key": bool(settings.api_key or settings.gemini_api_key),
-            "default_text_model": settings.default_text_model,
-            "default_vision_model": settings.default_vision_model,
+            "default_text_model": (
+                settings.default_gemini_model
+                if active_provider == "gemini"
+                else settings.default_text_model
+            ),
+            "default_vision_model": (
+                settings.default_gemini_model
+                if active_provider == "gemini"
+                else settings.default_vision_model
+            ),
         }
 
     if method == "GET" and clean_path == "/api/scenarios":

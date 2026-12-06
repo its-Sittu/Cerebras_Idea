@@ -93,11 +93,25 @@ async def app_js_asset(request: Request) -> Response:
 
 async def health(request: Request) -> JSONResponse:
     settings = get_settings()
+    active_provider = (
+        "cerebras"
+        if settings.api_key
+        else ("gemini" if settings.gemini_api_key else "demo")
+    )
     return JSONResponse({
         "status": "ok",
+        "active_provider": active_provider,
         "has_env_api_key": bool(settings.api_key or settings.gemini_api_key),
-        "default_text_model": settings.default_text_model,
-        "default_vision_model": settings.default_vision_model,
+        "default_text_model": (
+            settings.default_gemini_model
+            if active_provider == "gemini"
+            else settings.default_text_model
+        ),
+        "default_vision_model": (
+            settings.default_gemini_model
+            if active_provider == "gemini"
+            else settings.default_vision_model
+        ),
     })
 
 
