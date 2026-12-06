@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseGuard — Real-Time Cognitive & Scam Firewall (Cerebras)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+
+  <!-- Top Telemetry & Control Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">🛡️</div>
+      <div>
+        <div class="brand-title">PulseGuard <span class="badge-cerebras">Cerebras Powered</span></div>
+        <div class="brand-sub">Real-Time Cognitive Firewall • Call Shield • Deep X-Ray • AI Decoy</div>
+      </div>
+    </div>
+
+    <div class="telemetry-bar">
+      <div class="metric-pill">
+        <span class="metric-label">Mode</span>
+        <span id="modeBadge" class="metric-value mode-demo">SIMULATED DEMO</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Latency</span>
+        <span id="latencyValue" class="metric-value">-- ms</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Throughput</span>
+        <span id="tpsValue" class="metric-value">-- tok/s</span>
+      </div>
+      <div class="lang-switch" title="Switch AI output language">
+        <button id="langEnBtn" class="lang-btn active" data-lang="english">EN</button>
+        <button id="langHiBtn" class="lang-btn" data-lang="hinglish">Hinglish</button>
+      </div>
+      <button id="openApiModalBtn" class="btn btn-primary">⚡ Connect Cerebras API</button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="tab-call">
+      <span>📞</span> Tab 1: Live Call Shield
+    </button>
+    <button class="tab-btn" data-tab="tab-xray">
+      <span>🔬</span> Tab 2: Message, Link &amp; QR X-Ray
+    </button>
+    <button class="tab-btn" data-tab="tab-decoy">
+      <span>🎭</span> Tab 3: AI Decoy &amp; Evidence Vault
+    </button>
+  </nav>
+
+  <main class="workspace">
+    <!-- ==================== TAB 1: LIVE CALL SHIELD ==================== -->
+    <section id="tab-call" class="tab-panel active">
+      <div class="two-col">
+        <!-- Left Column: Live Audio / Video / Scenarios -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Live Call Stream &amp; Scenarios</h2>
+              <p class="muted">Use live mic/camera or run a 1-click stage scenario</p>
+            </div>
+            <div class="btn-group">
+              <button id="micToggleBtn" class="btn btn-outline">🎙️ Start Mic</button>
+              <button id="camToggleBtn" class="btn btn-outline">📷 Camera Check</button>
+              <button id="resetCallBtn" class="btn btn-ghost">↺ Reset</button>
+            </div>
+          </div>
+
+          <!-- Stage Demo Scenarios -->
+          <div class="scenario-strip">
+            <div class="strip-label">Stage Demo Scenarios:</div>
+            <div id="callScenarioButtons" class="chip-row"></div>
+          </div>
+
+          <div id="scenarioControls" class="scenario-controls hidden">
+            <span id="scenarioProgress" class="muted">Turn 0 / 0</span>
+            <div class="btn-group">
+              <button id="nextTurnBtn" class="btn btn-primary btn-sm">▶ Next Turn</button>
+              <button id="autoPlayBtn" class="btn btn-accent btn-sm">⚡ Auto-Stream Call</button>
+            </div>
+          </div>
+
+          <!-- Optional Camera / Frame Preview -->
+          <div id="cameraBox" class="camera-box hidden">
+            <video id="callVideo" autoplay muted playsinline></video>
+            <canvas id="frameCanvas" class="hidden"></canvas>
+            <div class="camera-actions">
+              <button id="captureFrameBtn" class="btn btn-primary btn-sm">🔍 Inspect Frame with Vision AI</button>
+              <span id="frameStatus" class="muted">Ready</span>
+            </div>
+            <div id="frameResultBox" class="mini-alert hidden"></div>
+          </div>
+
+          <!-- Live Transcript Feed -->
+          <div id="transcriptFeed" class="transcript-feed">
+            <div class="empty-state">
+              Start your microphone or pick a <strong>Stage Demo Scenario</strong> above to watch Cerebras detect scams mid-sentence.
+            </div>
+          </div>
+
+          <!-- Manual Utterance Input -->
+          <form id="manualCallForm" class="input-row">
+            <select id="speakerSelect" class="select-sm">
+              <option value="Caller">Caller</option>
+              <option value="You">You</option>
+            </select>
+            <input id="manualCallInput" type="text" placeholder="Type what caller just said (e.g. 'Share AnyDesk code now')..." />
+            <button type="submit" class="btn btn-primary">Send</button>
+          </form>
+        </div>
+
+        <!-- Right Column: Real-Time Defense HUD -->
+        <div class="card hud-card">
+          <div class="card-header">
+            <div>
+              <h2>Real-Time Cognitive Defense HUD</h2>
+              <p id="callModelTag" class="muted">Waiting for live stream...</p>
+            </div>
+            <button id="handoverDecoyBtn" class="btn btn-danger btn-sm">🚨 Hand Over to AI Decoy →</button>
+          </div>
+
+          <!-- Risk Gauge + Summary -->
+          <div class="risk-hero">
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 120 120" class="gauge-svg">
+                <circle cx="60" cy="60" r="50" class="gauge-bg" />
+                <circle id="riskArc" cx="60" cy="60" r="50" class="gauge-fill" stroke-dasharray="314" stroke-dashoffset="314" />
+              </svg>
+              <div class="gauge-center">
+                <span id="callRiskScore" class="gauge-num">0%</span>
+                <span class="gauge-sub">RISK</span>
+              </div>
+            </div>
+            <div class="risk-info">
+              <div class="verdict-row">
+                <span id="callVerdictBadge" class="verdict-pill safe">STANDBY</span>
+                <span id="callScamType" class="scam-type-tag">Monitoring</span>
+              </div>
+              <p id="callSummary" class="summary-text">No active call analyzed yet.</p>
+            </div>
+          </div>
+
+          <!-- Early Grooming Alert -->
+          <div id="groomingAlertBox" class="grooming-banner hidden"></div>
+
+          <!-- 6-Axis Manipulation Radar -->
+          <div class="hud-section">
+            <h3>6-Axis Manipulation &amp; Grooming Radar</h3>
+            <div id="axesGrid" class="axes-grid"></div>
+          </div>
+
+          <!-- Live Fact-Checker -->
+          <div class="hud-section">
+            <h3>Live Claim Fact-Checker</h3>
+            <div id="factCheckList" class="stack-list">
+              <div class="muted-box">Claims made by the caller (laws, bank rules, badges) are verified here in &lt;1s.</div>
+            </div>
+          </div>
+
+          <!-- Reverse-Trap Question Generator -->
+          <div class="hud-section">
+            <h3>Reverse-Trap Questions (Expose Caller Now)</h3>
+            <div id="trapQuestionList" class="stack-list">
+              <div class="muted-box">Tailored counter-questions will appear here to trip up fake callers.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MESSAGE / LINK / QR X-RAY ==================== -->
+    <section id="tab-xray" class="tab-panel">
+      <div class="two-col">
+        <!-- Input Column -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Message, Link &amp; Screenshot Deep X-Ray</h2>
+              <p class="muted">Uncover disguised UPI mandates, lookalike domains, &amp; fake warrants</p>
+            </div>
+          </div>
+
+          <div class="scenario-strip">
+            <div class="strip-label">Quick Trap Presets:</div>
+            <div id="xrayPresetButtons" class="chip-row"></div>
+          </div>
+
+          <label class="field-label" for="xrayTextInput">Suspicious SMS / WhatsApp / Email / URL / UPI URI</label>
+          <textarea id="xrayTextInput" rows="6" placeholder="Paste suspicious text, URL (https://...), or upi://pay?... link here..."></textarea>
+
+          <div class="upload-row">
+            <label class="upload-drop" for="xrayImageInput">
+              <input id="xrayImageInput" type="file" accept="image/*" class="hidden" />
+              <span id="xrayFileLabel">📎 Upload Screenshot, QR Code, or Fake Warrant Image (optional)</span>
+            </label>
+            <button id="clearXrayImageBtn" class="btn btn-ghost btn-sm hidden">✕ Clear Image</button>
+          </div>
+          <img id="xrayImagePreview" class="image-preview hidden" alt="Uploaded preview" />
+
+          <div class="xray-actions">
+            <label class="checkbox-label">
+              <input id="traceNetworkChk" type="checkbox" />
+              Trace live HTTP redirect chain (public URLs only)
+            </label>
+            <button id="runXrayBtn" class="btn btn-primary">🔬 Run Deep X-Ray</button>
+          </div>
+        </div>
+
+        <!-- Output Column -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>X-Ray Forensic Report</h2>
+              <p id="xrayModelTag" class="muted">Deterministic checks + Cerebras reasoning</p>
+            </div>
+            <span id="xrayVerdictBadge" class="verdict-pill safe">READY</span>
+          </div>
+
+          <div class="xray-score-bar">
+            <div>
+              <span class="muted">Threat Score:</span>
+              <strong id="xrayRiskScore" class="xray-score-num">0 / 100</strong>
+            </div>
+            <div id="xrayCategory" class="scam-type-tag">--</div>
+          </div>
+
+          <p id="xrayHeadline" class="summary-text">Paste a message or upload a screenshot/QR code to reveal hidden traps.</p>
+
+          <div class="hud-section">
+            <h3>What the Normal Eye Misses (Hidden Traps)</h3>
+            <div id="xrayTrapsList" class="stack-list">
+              <div class="muted-box">Lookalike domains, UPI debit mandates, and psychological triggers appear here.</div>
+            </div>
+          </div>
+
+          <div class="hud-section">
+            <h3>Technical Link &amp; UPI Mandate Breakdown</h3>
+            <div id="xrayDeterministicBox" class="stack-list">
+              <div class="muted-box">URL heuristics, QR decoded payload, and IOCs appear here.</div>
+            </div>
+          </div>
+
+          <div class="hud-section safe-box">
+            <h3>Recommended Safe Action</h3>
+            <p id="xraySafeAction">--</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: AI DECOY & EVIDENCE VAULT ==================== -->
+    <section id="tab-decoy" class="tab-panel">
+      <div class="two-col">
+        <!-- Left: AI Decoy Chat Arena -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>AI Decoy Mode (Sub-Second Scammer Trap)</h2>
+              <p class="muted">Cerebras wastes the scammer's time &amp; baits out their UPI / link</p>
+            </div>
+            <div class="btn-group">
+              <label class="checkbox-label">
+                <input id="decoySpeakChk" type="checkbox" checked />
+                🔊 Speak Aloud
+              </label>
+              <button id="resetDecoyBtn" class="btn btn-ghost btn-sm">↺ Reset</button>
+            </div>
+          </div>
+
+          <div class="persona-bar">
+            <label for="personaSelect" class="field-label">Active Decoy Persona:</label>
+            <select id="personaSelect" class="select-full"></select>
+          </div>
+
+          <div class="scenario-strip">
+            <div class="strip-label">Simulate Scammer Message (Stage Demo):</div>
+            <div class="chip-row">
+              <button class="chip-btn decoy-sample-btn" data-msg="Hello sir I am calling from Cyber Crime, transfer Rs 25,000 verification fee immediately!">1. Threats / Arrest</button>
+              <button class="chip-btn decoy-sample-btn" data-msg="Ok send to my official verification UPI ID: verify.officer99@okicici or call +91 9811223344 right now!">2. Reveals UPI + Phone</button>
+              <button class="chip-btn decoy-sample-btn" data-msg="If UPI fails use account 339911002288 IFSC SBIN0001234 or open https://rbi-escrow-clear.xyz">3. Reveals Bank + Link</button>
+            </div>
+          </div>
+
+          <div id="decoyChatFeed" class="transcript-feed decoy-feed">
+            <div class="empty-state">
+              Type as the scammer below (or click a sample scammer turn above). Watch Cerebras respond in &lt;300ms while extracting scammer evidence!
+            </div>
+          </div>
+
+          <form id="decoyForm" class="input-row">
+            <input id="decoyInput" type="text" placeholder="Act as scammer (e.g. 'Send Rs 10,000 to scammer@okaxis now!')..." />
+            <button type="submit" class="btn btn-primary">Send to Decoy</button>
+          </form>
+        </div>
+
+        <!-- Right: Extracted Intelligence Vault & 1930 Report -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Extracted Scammer Intelligence Vault</h2>
+              <p class="muted">Auto-captured IOCs ready for CyberCrime Portal (1930)</p>
+            </div>
+            <button id="exportReportBtn" class="btn btn-accent btn-sm">📄 Export 1930 Evidence Report</button>
+          </div>
+
+          <div class="ioc-grid">
+            <div class="ioc-card">
+              <h4>Captured UPI IDs</h4>
+              <div id="iocUpi" class="ioc-list"><span class="muted">None captured yet</span></div>
+            </div>
+            <div class="ioc-card">
+              <h4>Phone Numbers</h4>
+              <div id="iocPhone" class="ioc-list"><span class="muted">None captured yet</span></div>
+            </div>
+            <div class="ioc-card">
+              <h4>Phishing URLs</h4>
+              <div id="iocUrls" class="ioc-list"><span class="muted">None captured yet</span></div>
+            </div>
+            <div class="ioc-card">
+              <h4>IFSC / Emails</h4>
+              <div id="iocOther" class="ioc-list"><span class="muted">None captured yet</span></div>
+            </div>
+          </div>
+
+          <div class="hud-section">
+            <h3>Decoy Performance Stats</h3>
+            <div class="stats-row">
+              <div class="stat-box">
+                <span class="stat-num" id="decoyTurnCount">0</span>
+                <span class="muted">Scammer Turns Stalled</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num" id="decoyAvgLatency">-- ms</span>
+                <span class="muted">Avg Decoy Reply Time</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-num" id="decoyIocCount">0</span>
+                <span class="muted">Evidence Clues Captured</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-section safe-box">
+            <h3>How to Use This in Your Pitch</h3>
+            <p>Click <strong>Sample 1 → 2 → 3</strong> (or talk live) to show how PulseGuard stalls the scammer in sub-second latency, tricks them into dropping their UPI/IFSC/URL, and packages a ready-to-file <strong>1930 Cybercrime Dossier</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- API Key Connection Modal -->
+  <div id="apiModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⚡ Connect Your Cerebras API Key</h3>
+        <button id="closeApiModalBtn" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <p class="muted">Enter your key from <code>cloud.cerebras.ai</code>. PulseGuard will query <code>/v1/models</code> and automatically bind the fastest text &amp; vision models.</p>
+      <label class="field-label" for="apiKeyInput">Cerebras API Key</label>
+      <input id="apiKeyInput" type="password" placeholder="csk-..." />
+
+      <div class="model-select-grid">
+        <div>
+          <label class="field-label" for="textModelSelect">Text / Reasoning Model</label>
+          <select id="textModelSelect" class="select-full">
+            <option value="gpt-oss-120b">gpt-oss-120b</option>
+            <option value="qwen-3.8-27b">qwen-3.8-27b</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="visionModelSelect">Vision / Multimodal Model</label>
+          <select id="visionModelSelect" class="select-full">
+            <option value="qwen-3.8-27b">qwen-3.8-27b</option>
+            <option value="gemma-4-31b">gemma-4-31b</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="apiSyncStatus" class="mini-alert hidden"></div>
+
+      <div class="modal-footer">
+        <button id="clearApiKeyBtn" class="btn btn-ghost">Use Demo Mode</button>
+        <button id="saveSyncApiBtn" class="btn btn-primary">Test &amp; Activate Live Cerebras</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
