@@ -40,7 +40,7 @@ async def _dispatch_async(
         return 200, {
             "status": "ok",
             "runtime": "vercel-python",
-            "has_env_api_key": bool(settings.api_key),
+            "has_env_api_key": bool(settings.api_key or settings.gemini_api_key),
             "default_text_model": settings.default_text_model,
             "default_vision_model": settings.default_vision_model,
         }

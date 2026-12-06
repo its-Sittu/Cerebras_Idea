@@ -19,9 +19,12 @@ class Settings:
     """Runtime configuration for PulseGuard."""
 
     api_key: str
+    gemini_api_key: str
     base_url: str
+    gemini_base_url: str
     default_text_model: str
     default_vision_model: str
+    default_gemini_model: str
     port: int
 
 
@@ -29,8 +32,14 @@ def get_settings() -> Settings:
     """Return current settings from environment."""
     return Settings(
         api_key=os.getenv("CEREBRAS_API_KEY", "").strip(),
+        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         base_url=os.getenv("CEREBRAS_BASE_URL", "https://api.cerebras.ai/v1").rstrip("/"),
+        gemini_base_url=os.getenv(
+            "GEMINI_BASE_URL",
+            "https://generativelanguage.googleapis.com/v1beta",
+        ).rstrip("/"),
         default_text_model=os.getenv("CEREBRAS_TEXT_MODEL", "gpt-oss-120b").strip(),
         default_vision_model=os.getenv("CEREBRAS_VISION_MODEL", "qwen-3.8-27b").strip(),
+        default_gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
         port=int(os.getenv("PORT", "8000")),
     )

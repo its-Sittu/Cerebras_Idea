@@ -73,7 +73,10 @@ function updateTelemetry(telemetry) {
   if (!telemetry) return;
   const modeBadge = $("modeBadge");
   if (telemetry.mode === "live_cerebras") {
-    modeBadge.textContent = `LIVE CEREBRAS`;
+    modeBadge.textContent = "LIVE CEREBRAS";
+    modeBadge.className = "metric-value mode-live";
+  } else if (telemetry.mode === "live_gemini") {
+    modeBadge.textContent = "LIVE GEMINI";
     modeBadge.className = "metric-value mode-live";
   } else {
     modeBadge.textContent = state.apiKey || state.hasEnvKey ? "LIVE READY" : "SIMULATED DEMO";
@@ -179,7 +182,7 @@ function bindApiModal() {
     const key = $("apiKeyInput").value.trim();
     const statusBox = $("apiSyncStatus");
     statusBox.classList.remove("hidden");
-    statusBox.textContent = "Testing connection with Cerebras /v1/models...";
+    statusBox.textContent = "Testing connection and syncing available models...";
 
     state.apiKey = key;
     if (key) sessionStorage.setItem("pg_cerebras_key", key);
@@ -201,9 +204,10 @@ function bindApiModal() {
       sessionStorage.setItem("pg_text_model", state.textModel);
       sessionStorage.setItem("pg_vision_model", state.visionModel);
 
-      $("modeBadge").textContent = "LIVE CEREBRAS";
+      const label = data.provider === "gemini" ? "LIVE GEMINI" : "LIVE CEREBRAS";
+      $("modeBadge").textContent = label;
       $("modeBadge").className = "metric-value mode-live";
-      statusBox.textContent = `✅ Connected! Found ${models.length} models. Active: ${state.textModel} & ${state.visionModel}`;
+      statusBox.textContent = `✅ Connected (${data.provider || "cerebras"})! Found ${models.length} models. Active: ${state.textModel} & ${state.visionModel}`;
     } catch (err) {
       statusBox.textContent = `❌ Network error: ${err.message}`;
     }

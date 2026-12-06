@@ -7,7 +7,14 @@ import asyncio
 import httpx
 
 from backend.app import app
-from backend.cerebras_client import CerebrasClient, InferenceResult, extract_json_object, pick_best_models
+from backend.cerebras_client import (
+    CerebrasClient,
+    InferenceResult,
+    _openai_messages_to_gemini,
+    detect_provider,
+    extract_json_object,
+    pick_best_models,
+)
 from backend.xray import (
     _hostname_is_safe_to_probe,
     extract_iocs,
@@ -192,3 +199,26 @@ def test_vercel_api_handler(monkeypatch):
     )
     assert st3 == 200
     assert json.loads(raw3)["verdict"] == "HIGH_RISK_SCAM"
+
+
+def test_gemini_provider_detection_and_payload_conversion():
+    assert detect_provider("csk-abc123") == "cerebras"
+    assert detect_provider("AIzaSyFakeKey") == "gemini"
+    assert detect_provider("AQ.Ab8RN6FakeKey") == "gemini"
+
+    sys_txt, contents = _openai_messages_to_gemini([
+        {"role": "system", "content": "Be concise."},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Inspect"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+            ],
+        },
+        {"role": "assistant", "content": "Checked."},
+    ])
+    assert sys_txt == "Be concise."
+    assert len(contents) == 2
+    assert contents[0]["role"] == "user"
+    assert contents[0]["parts"][1]["inlineData"]["mimeType"] == "image/png"
+    assert contents[1]["role"] == "model"

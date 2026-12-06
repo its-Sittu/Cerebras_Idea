@@ -95,7 +95,7 @@ async def health(request: Request) -> JSONResponse:
     settings = get_settings()
     return JSONResponse({
         "status": "ok",
-        "has_env_api_key": bool(settings.api_key),
+        "has_env_api_key": bool(settings.api_key or settings.gemini_api_key),
         "default_text_model": settings.default_text_model,
         "default_vision_model": settings.default_vision_model,
     })

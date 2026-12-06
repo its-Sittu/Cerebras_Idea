@@ -36,7 +36,7 @@
         <button id="langEnBtn" class="lang-btn active" data-lang="english">EN</button>
         <button id="langHiBtn" class="lang-btn" data-lang="hinglish">Hinglish</button>
       </div>
-      <button id="openApiModalBtn" class="btn btn-primary">⚡ Connect Cerebras API</button>
+      <button id="openApiModalBtn" class="btn btn-primary">⚡ Connect AI API</button>
     </div>
   </header>
 
@@ -358,12 +358,12 @@
   <div id="apiModal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>⚡ Connect Your Cerebras API Key</h3>
+        <h3>⚡ Connect Cerebras or Gemini API Key</h3>
         <button id="closeApiModalBtn" class="btn btn-ghost btn-sm">✕</button>
       </div>
-      <p class="muted">Enter your key from <code>cloud.cerebras.ai</code>. PulseGuard will query <code>/v1/models</code> and automatically bind the fastest text &amp; vision models.</p>
-      <label class="field-label" for="apiKeyInput">Cerebras API Key</label>
-      <input id="apiKeyInput" type="password" placeholder="csk-..." />
+      <p class="muted">Enter a <strong>Cerebras</strong> key (<code>cloud.cerebras.ai</code>) or <strong>Gemini</strong> key (<code>aistudio.google.com</code>). PulseGuard auto-detects the provider and binds the fastest models.</p>
+      <label class="field-label" for="apiKeyInput">API Key (Cerebras or Gemini)</label>
+      <input id="apiKeyInput" type="password" placeholder="csk-... or AIza... / AQ...." />
 
       <div class="model-select-grid">
         <div>
