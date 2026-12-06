@@ -79,21 +79,21 @@ async def index_page(request: Request) -> Response:
     index_file = FRONTEND_DIR / "index.html"
     if not index_file.is_file():
         return JSONResponse({"error": "Frontend index.html not found in bundle", "dir": str(FRONTEND_DIR)}, status_code=404)
-    return HTMLResponse(index_file.read_text(encoding="utf-8"))
+    return HTMLResponse(index_file.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 
 async def styles_asset(request: Request) -> Response:
     css_file = FRONTEND_DIR / "styles.css"
     if not css_file.is_file():
         return Response("/* not found */", status_code=404, media_type="text/css")
-    return Response(css_file.read_text(encoding="utf-8"), media_type="text/css")
+    return Response(css_file.read_text(encoding="utf-8"), media_type="text/css", headers={"Cache-Control": "no-store"})
 
 
 async def app_js_asset(request: Request) -> Response:
     js_file = FRONTEND_DIR / "app.js"
     if not js_file.is_file():
         return Response("// not found", status_code=404, media_type="application/javascript")
-    return Response(js_file.read_text(encoding="utf-8"), media_type="application/javascript")
+    return Response(js_file.read_text(encoding="utf-8"), media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 
 async def health(request: Request) -> JSONResponse:

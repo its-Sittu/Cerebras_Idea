@@ -12,6 +12,7 @@ const AXIS_LABELS = [
 const state = {
   apiKey: sessionStorage.getItem("pg_cerebras_key") || "",
   hasEnvKey: false,
+  activeProvider: "demo",
   textModel: sessionStorage.getItem("pg_text_model") || "gpt-oss-120b",
   visionModel: sessionStorage.getItem("pg_vision_model") || "qwen-3.8-27b",
   language: "english",
@@ -124,6 +125,7 @@ async function init() {
       fetch(apiUrl("/api/scenarios")).then((r) => r.json()),
     ]);
     state.hasEnvKey = Boolean(healthRes.has_env_api_key);
+    state.activeProvider = healthRes.active_provider || "demo";
     if (!sessionStorage.getItem("pg_text_model") && healthRes.default_text_model) {
       state.textModel = healthRes.default_text_model;
     }
@@ -540,10 +542,13 @@ function stopMic() {
   $("micLevelFill").style.width = "0%";
 }
 
-function startMicLevelMeter(stream) {
+async function startMicLevelMeter(stream) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return;
   const ctx = new AudioCtx();
+  if (ctx.state === "suspended") {
+    try { await ctx.resume(); } catch {}
+  }
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 256;
@@ -603,7 +608,8 @@ function startAudioChunkFallback() {
     };
 
     recorder.onstop = async () => {
-      const hadVoice = state.micPeakLevel >= 6;
+      const ctxRunning = state.micAudioCtx && state.micAudioCtx.state === "running";
+      const hadVoice = !ctxRunning || state.micPeakLevel >= 2;
       if (state.isRecording) {
         recordNextSlice();
       }
@@ -661,7 +667,9 @@ async function toggleMic() {
 
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
   } catch (err) {
     alert(`Microphone access denied or unavailable: ${err.message}`);
     return;
@@ -678,10 +686,15 @@ async function toggleMic() {
   $("micStatusBar").classList.remove("hidden");
   $("micInterimText").textContent = "Speak now — live words appear here...";
 
-  startMicLevelMeter(stream);
+  await startMicLevelMeter(stream);
+
+  const geminiActive =
+    state.activeProvider === "gemini" ||
+    state.apiKey.startsWith("AIza") ||
+    state.apiKey.startsWith("AQ.");
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) {
+  if (geminiActive || !SpeechRec) {
     startAudioChunkFallback();
     return;
   }
